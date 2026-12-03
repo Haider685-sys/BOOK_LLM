@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Book LLM launcher. Everything it needs lives inside this folder:
+#   runtime/python    portable Python + libraries     runtime/ollama   local AI engine (GPU or CPU)
+#   models/           the AI models                   runtime/tessdata OCR language data
+# so the whole folder can be copied to another Linux PC and run there, fully offline.
+#
+#   ./bookai app            open the desktop app (also: ./bookai gui)
+#   ./bookai learn FILE     learn a book from the terminal      ./bookai --help   all commands
+
+DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+PORT="${BOOK_LLM_PORT:-11435}"            # own port: never clashes with an Ollama installed on the PC
+export BOOK_LLM_OLLAMA_URL="http://127.0.0.1:$PORT"
+export TESSDATA_PREFIX="$DIR/runtime/tessdata"
+
+if [ -x "$DIR/runtime/python/bin/python3" ]; then
+    PY="$DIR/runtime/python/bin/python3"
+elif [ -x "$DIR/.venv/bin/python" ]; then
+    PY="$DIR/.venv/bin/python"               # development environment on the original PC
+else
+    echo "Book LLM: the Python runtime is missing ($DIR/runtime/python)." >&2
+    exit 1
+fi
+
+ollama_up() {
+    "$PY" -c "import urllib.request,sys; urllib.request.urlopen(sys.argv[1] + '/api/version', timeout=1)" \
+        "$BOOK_LLM_OLLAMA_URL" >/dev/null 2>&1
+}
+
+STARTED=""
+cleanup() { [ -n "$STARTED" ] && kill "$STARTED" 2>/dev/null; }
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+if ! ollama_up; then
+    OLLAMA_HOST="127.0.0.1:$PORT" OLLAMA_MODELS="$DIR/models" OLLAMA_NO_CLOUD=1 \
+        "$DIR/runtime/ollama/bin/ollama" serve >"$DIR/ollama.log" 2>&1 &
+    STARTED=$!
+    for _ in $(seq 1 80); do
+        ollama_up && break
+        if ! kill -0 "$STARTED" 2>/dev/null; then
+            echo "Book LLM: the AI engine failed to start. See $DIR/ollama.log" >&2
+            STARTED=""
+            break
+        fi
+        sleep 0.25
+    done
+fi
+
+"$PY" "$DIR/book_llm.py" "$@"

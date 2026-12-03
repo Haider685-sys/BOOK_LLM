@@ -1,0 +1,10 @@
+numpy
+pypdf
+ebooklib
+beautifulsoup4
+python-docx
+fonttools
+pymupdf
+PySide6-Essentials
+matplotlib
+ziamath

@@ -1,0 +1,24 @@
+# Copyrighted books, and everything learned from them (contains the books' text and figures)
+/books/
+/library/
+*.pdf
+*.epub
+
+# Too large for GitHub: download or copy separately (see README)
+/models/
+/runtime/
+/.venv/
+*.tar
+*.tar.gz
+
+# This PC only
+*.log
+/launcher.out
+/settings.ini
+/open_bookllm.txt
+__pycache__/
+*.pyc
+.env
+
+# Describes this PC
+*.docx
